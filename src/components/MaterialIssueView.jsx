@@ -1,8 +1,8 @@
 import { getBackendUrl } from '../utils/api';
 import React, { useState, useEffect, useRef } from 'react';
-import { ClipboardList, AlertTriangle, CheckCircle, ArrowRight, Layers, HelpCircle, Printer, Trash2, Plus, RotateCcw, X, PrinterCheck, Shield, Send, ChevronDown, Search } from 'lucide-react';
+import { ClipboardList, AlertTriangle, CheckCircle, Check, ArrowRight, Layers, HelpCircle, Printer, Trash2, Plus, RotateCcw, X, PrinterCheck, Shield, Send, ChevronDown, Search } from 'lucide-react';
 import { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 
 function SearchableMaterialSelect({ materials = [], value, onChange, disabled = false, placeholder = "-- Select Material --", hasError = false }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -280,10 +280,27 @@ export default function MaterialIssueView({
   const [showRgpModal, setShowRgpModal] = useState(false);
   const [rgpVendorId, setRgpVendorId] = useState('');
   const [rgpNotes, setRgpNotes] = useState('Sent for job work/finishing.');
+  const [localVendors, setLocalVendors] = useState(vendors || []);
   const [rgpDate, setRgpDate] = useState(() => {
     const today = new Date();
     return today.toISOString().split('T')[0];
   });
+
+  // Keep vendors in sync and fallback fetch if not provided via props
+  useEffect(() => {
+    if (vendors && vendors.length > 0) {
+      setLocalVendors(vendors);
+    } else {
+      fetch(`${getBackendUrl()}/api/vendors`)
+        .then(res => res.json())
+        .then(data => {
+          if (Array.isArray(data) && data.length > 0) setLocalVendors(data);
+        })
+        .catch(err => console.warn('Failed to fetch vendors for RGP:', err));
+    }
+  }, [vendors]);
+
+  const activeVendors = (vendors && vendors.length > 0) ? vendors : localVendors;
   const [isOpen, setIsOpen] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [pieces, setPieces] = useState(100);
@@ -667,10 +684,60 @@ export default function MaterialIssueView({
     };
   });
 
-  const handlePrintRgp = () => {
-    const doc = new jsPDF();
-    const vendor = vendors.find(v => v.id === rgpVendorId) || { name: 'Walk-in Vendor', email: 'N/A', address: 'N/A' };
+  const handleDeselectShortages = () => {
+    const updated = bomMappings.map(mapping => {
+      const material = materials.find(m => m.id === mapping.materialId);
+      const totalRequired = Math.round(pieces * mapping.ratePerPiece * 100) / 100;
+      const currentStock = material ? material.stock : 0;
+      if (totalRequired > currentStock) {
+        return { ...mapping, issued: false };
+      }
+      return mapping;
+    });
+    setBomMappings(updated);
+    setFormError('');
+  };
+
+  const handlePrintRgp = async () => {
+    const vendor = activeVendors.find(v => String(v.id) === String(rgpVendorId)) || { name: 'Walk-in Vendor', email: 'N/A', address: 'N/A' };
     const gpNumber = `GP-${Math.floor(100000 + Math.random() * 900000)}`;
+
+    const rgpPayload = {
+      rgpNo: gpNumber,
+      date: rgpDate,
+      vendor: vendor.name,
+      rgpType: 'Accessories / Shortage',
+      department: 'Accessories Store',
+      purpose: rgpNotes || 'Sent for job work/finishing.',
+      expectedReturnDate: '',
+      vehicleNo: '',
+      preparedBy: personName || currentUser?.name || 'System',
+      authorizedBy: 'Admin',
+      remarks: `Lot ${selectedDesignId || 'N/A'} Shortage Items`,
+      entries: shortageItems.map(item => ({
+        description: item.name,
+        qty: item.qty,
+        unit: item.unit,
+        remarks: 'Shortage for Lot ' + (selectedDesignId || '')
+      }))
+    };
+
+    // 1. Save RGP directly to MySQL Database table
+    try {
+      const response = await fetch(`${getBackendUrl()}/api/rgp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(rgpPayload)
+      });
+      if (response.ok) {
+        console.log('[RGP] Successfully saved RGP to database table:', gpNumber);
+      }
+    } catch (err) {
+      console.warn('[RGP] Failed to save RGP to database:', err.message);
+    }
+
+    // 2. Generate and Download/Print RGP PDF Document
+    const doc = new jsPDF();
 
     // Top Brand Header
     doc.setFont('helvetica', 'bold');
@@ -722,7 +789,7 @@ export default function MaterialIssueView({
       item.unit
     ]);
 
-    doc.autoTable({
+    const tableResult = autoTable(doc, {
       startY: 115,
       head: [tableColumns],
       body: tableRows,
@@ -736,7 +803,7 @@ export default function MaterialIssueView({
     });
 
     // Signature Area
-    const finalY = doc.previousAutoTable.finalY + 40;
+    const finalY = (tableResult?.finalY ?? doc.lastAutoTable?.finalY ?? 200) + 40;
     doc.setFont('helvetica', 'normal');
     doc.line(14, finalY, 74, finalY);
     doc.text('Authorized Signatory (Issuer)', 14, finalY + 5);
@@ -744,11 +811,28 @@ export default function MaterialIssueView({
     doc.line(136, finalY, 196, finalY);
     doc.text('Receiver Signature (Vendor)', 136, finalY + 5);
 
-    // Save PDF
+    // Save PDF file to downloads
     doc.save(`RGP_${gpNumber}_${rgpDate}.pdf`);
-    setFormSuccess('RGP PDF generated and downloaded successfully!');
+
+    // Open print preview window directly
+    try {
+      const blob = doc.output('blob');
+      const blobUrl = URL.createObjectURL(blob);
+      const printWindow = window.open(blobUrl, '_blank');
+      if (printWindow) {
+        printWindow.onload = () => {
+          try {
+            printWindow.print();
+          } catch (_) {}
+        };
+      }
+    } catch (printErr) {
+      console.warn('Browser print preview popup blocked or unsupported:', printErr);
+    }
+
+    setFormSuccess(`Gate Pass ${gpNumber} saved to database and PDF printed/downloaded!`);
     setShowRgpModal(false);
-    setTimeout(() => setFormSuccess(''), 5000);
+    setTimeout(() => setFormSuccess(''), 6000);
   };
 
   const handleSubmit = (e) => {
@@ -1240,7 +1324,95 @@ export default function MaterialIssueView({
             )}
 
             {selectedDesign && bomMappings.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '20px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '20px' }}>
+                {/* Shortage Alert Banner with 1-Click Action */}
+                {hasShortage && (
+                  <div style={{
+                    padding: '12px 14px',
+                    backgroundColor: '#fef2f2',
+                    border: '1px solid #fca5a5',
+                    borderRadius: 'var(--border-radius-sm)',
+                    color: '#991b1b',
+                    fontSize: '12.5px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                    boxShadow: '0 1px 3px rgba(220, 38, 38, 0.08)'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '700' }}>
+                      <AlertTriangle size={16} color="#dc2626" />
+                      <span>Stock Shortage Detected ({shortageItems.length} item{shortageItems.length > 1 ? 's' : ''})</span>
+                    </div>
+                    <div style={{ fontSize: '11.5px', lineHeight: '1.4', color: '#7f1d1d', paddingLeft: '4px' }}>
+                      {shortageItems.map((s, idx) => (
+                        <div key={idx} style={{ marginTop: '2px' }}>
+                          • <strong>{s.name}</strong>: Short by <strong>{s.qty} {s.unit}</strong>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={handleDeselectShortages}
+                        className="btn"
+                        style={{
+                          padding: '6px 12px',
+                          fontSize: '11.5px',
+                          fontWeight: '700',
+                          backgroundColor: '#dc2626',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '4px',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px'
+                        }}
+                      >
+                        <Check size={13} />
+                        Auto-Deselect Out-of-Stock Items
+                      </button>
+                      {shortageItems.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowRgpModal(true)}
+                          className="btn"
+                          style={{
+                            padding: '6px 10px',
+                            fontSize: '11.5px',
+                            fontWeight: '600',
+                            backgroundColor: '#ffffff',
+                            color: '#dc2626',
+                            border: '1px solid #dc2626',
+                            borderRadius: '4px',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Generate RGP for Shortage
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Already Fully Issued Alert Banner */}
+                {isSelectedDesignAlreadyIssued && (
+                  <div style={{
+                    padding: '10px 12px',
+                    backgroundColor: '#eff6ff',
+                    border: '1px solid #93c5fd',
+                    borderRadius: 'var(--border-radius-sm)',
+                    color: '#1e40af',
+                    fontSize: '12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}>
+                    <AlertTriangle size={15} color="#2563eb" />
+                    <span>Lot {selectedDesignId} is already fully issued. Switch to <strong>Re-issue (Wastage)</strong> mode above to request additional materials.</span>
+                  </div>
+                )}
+
                 {/* Role indicator for non-admin users */}
                 {!isAdmin && issueMode === 'reissue' && (
                   <div style={{
@@ -1260,7 +1432,7 @@ export default function MaterialIssueView({
                   style={{
                     width: '100%', display: 'flex', justifyContent: 'center', gap: '8px',
                     padding: '12px 20px', fontWeight: '700', fontSize: '14px',
-                    borderRadius: 'var(--border-radius-sm)', cursor: 'pointer', border: 'none',
+                    borderRadius: 'var(--border-radius-sm)', cursor: (hasShortage || isSelectedDesignAlreadyIssued) ? 'not-allowed' : 'pointer', border: 'none',
                     backgroundColor: (isAdmin || issueMode === 'initial') ? 'var(--accent-color)' : '#7c3aed',
                     color: '#fff', transition: 'opacity 0.2s',
                     opacity: (hasShortage || isSelectedDesignAlreadyIssued) ? 0.5 : 1
@@ -1317,6 +1489,44 @@ export default function MaterialIssueView({
               </div>
 
 
+
+              {/* Shortage alert banner in calculation section */}
+              {hasShortage && (
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '10px 14px',
+                  backgroundColor: '#fef2f2',
+                  border: '1px solid #fca5a5',
+                  borderRadius: '6px',
+                  marginBottom: '14px',
+                  fontSize: '12.5px',
+                  color: '#991b1b',
+                  flexWrap: 'wrap',
+                  gap: '8px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}>
+                    <AlertTriangle size={16} color="#dc2626" />
+                    <span><strong>{shortageItems.length} item(s)</strong> have insufficient stock for this batch.</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDeselectShortages}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#dc2626',
+                      textDecoration: 'underline',
+                      fontWeight: '700',
+                      cursor: 'pointer',
+                      fontSize: '12px'
+                    }}
+                  >
+                    Uncheck shortage items to enable issuing &rarr;
+                  </button>
+                </div>
+              )}
 
               {/* Informative Tip Box explaining calculations */}
               <div style={{
@@ -2325,9 +2535,11 @@ export default function MaterialIssueView({
                   onChange={(e) => setRgpVendorId(e.target.value)}
                   required
                 >
-                  <option value="">-- Choose Vendor --</option>
-                  {vendors.map(v => (
-                    <option key={v.id} value={v.id}>{v.name} ({v.materialsJoined})</option>
+                  <option value="">-- Choose Vendor / Receiver --</option>
+                  {activeVendors.map(v => (
+                    <option key={v.id} value={v.id}>
+                      {v.name} {v.materialsJoined ? `• ${v.materialsJoined}` : ''}
+                    </option>
                   ))}
                 </select>
               </div>
