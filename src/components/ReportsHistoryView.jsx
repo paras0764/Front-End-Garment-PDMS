@@ -2,10 +2,195 @@ import React, { useState, useEffect } from 'react';
 import { getBackendUrl } from '../utils/api';
 import { 
   TrendingUp, FileText, Calendar, DollarSign, Download, Printer, ClipboardList, 
-  Search, Scale, ArrowLeftRight, Settings, Users, ShieldAlert, Truck, Layers
+  Search, Scale, ArrowLeftRight, Settings, Users, ShieldAlert, Truck, Layers,
+  Scissors, AlertCircle, ExternalLink, RefreshCw,
+  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight
 } from 'lucide-react';
 import { PDFDownloadLink } from '@react-pdf/renderer';
 import { PDFDocument } from './PDFDocument';
+
+function TablePagination({ 
+  totalItems, 
+  currentPage, 
+  pageSize, 
+  onPageChange, 
+  onPageSizeChange,
+  themeColor = 'var(--accent-color)',
+  pageSizeOptions = [10, 25, 50, 100] 
+}) {
+  if (totalItems <= 0) return null;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const startItem = (validPage - 1) * pageSize + 1;
+  const endItem = Math.min(validPage * pageSize, totalItems);
+
+  // Generate page numbers to show
+  const getPageNumbers = () => {
+    const pages = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      if (validPage <= 4) {
+        pages.push(1, 2, 3, 4, 5, '...', totalPages);
+      } else if (validPage >= totalPages - 3) {
+        pages.push(1, '...', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages);
+      } else {
+        pages.push(1, '...', validPage - 1, validPage, validPage + 1, '...', totalPages);
+      }
+    }
+    return pages;
+  };
+
+  return (
+    <div className="print-hide" style={{
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: '12px',
+      padding: '12px 16px',
+      borderTop: '1px solid var(--border-color)',
+      backgroundColor: 'var(--bg-secondary, #ffffff)',
+      fontSize: '13px',
+      color: 'var(--text-muted)'
+    }}>
+      {/* Left: Summary text & Page size */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+        <span>
+          Showing <strong style={{ color: 'var(--text-main)' }}>{startItem}</strong> to <strong style={{ color: 'var(--text-main)' }}>{endItem}</strong> of <strong style={{ color: 'var(--text-main)' }}>{totalItems}</strong> entries
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span style={{ fontSize: '12px' }}>Rows per page:</span>
+          <select
+            value={pageSize}
+            onChange={(e) => {
+              onPageSizeChange(Number(e.target.value));
+              onPageChange(1);
+            }}
+            style={{
+              padding: '3px 8px',
+              borderRadius: '6px',
+              border: '1px solid var(--border-color)',
+              backgroundColor: 'var(--bg-primary)',
+              color: 'var(--text-main)',
+              fontSize: '12px',
+              cursor: 'pointer',
+              outline: 'none'
+            }}
+          >
+            {pageSizeOptions.map(opt => (
+              <option key={opt} value={opt}>{opt}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Right: Page Navigation Buttons */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+        <button
+          type="button"
+          disabled={validPage === 1}
+          onClick={() => onPageChange(1)}
+          title="First Page"
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            minWidth: '28px', height: '28px', padding: '0 4px',
+            borderRadius: '6px', border: '1px solid var(--border-color)',
+            backgroundColor: 'var(--bg-primary)', color: validPage === 1 ? 'var(--text-light, #cbd5e1)' : 'var(--text-main)',
+            cursor: validPage === 1 ? 'not-allowed' : 'pointer', opacity: validPage === 1 ? 0.4 : 1
+          }}
+        >
+          <ChevronsLeft size={14} />
+        </button>
+
+        <button
+          type="button"
+          disabled={validPage === 1}
+          onClick={() => onPageChange(validPage - 1)}
+          title="Previous Page"
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            minWidth: '28px', height: '28px', padding: '0 6px', gap: '2px',
+            borderRadius: '6px', border: '1px solid var(--border-color)',
+            backgroundColor: 'var(--bg-primary)', color: validPage === 1 ? 'var(--text-light, #cbd5e1)' : 'var(--text-main)',
+            cursor: validPage === 1 ? 'not-allowed' : 'pointer', opacity: validPage === 1 ? 0.4 : 1,
+            fontSize: '12px', fontWeight: '600'
+          }}
+        >
+          <ChevronLeft size={14} />
+          <span>Prev</span>
+        </button>
+
+        {getPageNumbers().map((p, pIdx) => {
+          if (p === '...') {
+            return (
+              <span key={`dots-${pIdx}`} style={{ padding: '0 6px', color: 'var(--text-muted)', userSelect: 'none' }}>
+                ...
+              </span>
+            );
+          }
+          const isActive = p === validPage;
+          return (
+            <button
+              key={p}
+              type="button"
+              onClick={() => onPageChange(p)}
+              style={{
+                minWidth: '28px', height: '28px', padding: '0 6px',
+                borderRadius: '6px',
+                border: isActive ? `1px solid ${themeColor}` : '1px solid var(--border-color)',
+                backgroundColor: isActive ? themeColor : 'var(--bg-primary)',
+                color: isActive ? '#ffffff' : 'var(--text-main)',
+                fontWeight: isActive ? '700' : '500',
+                fontSize: '12px',
+                cursor: 'pointer',
+                boxShadow: isActive ? '0 2px 4px rgba(0,0,0,0.12)' : 'none',
+                transition: 'all 0.15s'
+              }}
+            >
+              {p}
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          disabled={validPage === totalPages}
+          onClick={() => onPageChange(validPage + 1)}
+          title="Next Page"
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            minWidth: '28px', height: '28px', padding: '0 6px', gap: '2px',
+            borderRadius: '6px', border: '1px solid var(--border-color)',
+            backgroundColor: 'var(--bg-primary)', color: validPage === totalPages ? 'var(--text-light, #cbd5e1)' : 'var(--text-main)',
+            cursor: validPage === totalPages ? 'not-allowed' : 'pointer', opacity: validPage === totalPages ? 0.4 : 1,
+            fontSize: '12px', fontWeight: '600'
+          }}
+        >
+          <span>Next</span>
+          <ChevronRight size={14} />
+        </button>
+
+        <button
+          type="button"
+          disabled={validPage === totalPages}
+          onClick={() => onPageChange(totalPages)}
+          title="Last Page"
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            minWidth: '28px', height: '28px', padding: '0 4px',
+            borderRadius: '6px', border: '1px solid var(--border-color)',
+            backgroundColor: 'var(--bg-primary)', color: validPage === totalPages ? 'var(--text-light, #cbd5e1)' : 'var(--text-main)',
+            cursor: validPage === totalPages ? 'not-allowed' : 'pointer', opacity: validPage === totalPages ? 0.4 : 1
+          }}
+        >
+          <ChevronsRight size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function ReportsHistoryView({ 
   pos = [], 
@@ -111,68 +296,115 @@ export default function ReportsHistoryView({
   const [zipOrders, setZipOrders] = useState([]);
   const [dooriOrders, setDooriOrders] = useState([]);
   const [scans, setScans] = useState([]);
+  const [fetchedIssueLogs, setFetchedIssueLogs] = useState([]);
   const [expandedLotId, setExpandedLotId] = useState(null);
   const [expandedStoreLogId, setExpandedStoreLogId] = useState(null);
   const [expandedPtId, setExpandedPtId] = useState(null);
   
-  // Search & Filter states
+  // Search, Filter & Pagination states
   const [dhSearchQuery, setDhSearchQuery] = useState('');
   const [dhActionFilter, setDhActionFilter] = useState('all');
   const [dhDateFilter, setDhDateFilter] = useState('all');
   const [dhSort, setDhSort] = useState('latest');
+  const [dhPage, setDhPage] = useState(1);
+  const [dhPageSize, setDhPageSize] = useState(10);
   
   const [saSearchQuery, setSaSearchQuery] = useState('');
   const [saTypeFilter, setSaTypeFilter] = useState('all');
   const [saDateFilter, setSaDateFilter] = useState('all');
   const [saSort, setSaSort] = useState('latest');
+  const [saPage, setSaPage] = useState(1);
+  const [saPageSize, setSaPageSize] = useState(10);
 
   // PO Sourcing Tracking states
   const [ptSearchQuery, setPtSearchQuery] = useState('');
   const [ptTypeFilter, setPtTypeFilter] = useState('all');
   const [ptStatusFilter, setPtStatusFilter] = useState('all');
+  const [ptMaterialFilter, setPtMaterialFilter] = useState('all');
   const [ptDateFilter, setPtDateFilter] = useState('all');
   const [ptSort, setPtSort] = useState('latest');
+  const [ptPage, setPtPage] = useState(1);
+  const [ptPageSize, setPtPageSize] = useState(10);
 
-  // Load audit data based on tab selection
+  // Undesigned Cutting Lots Report states
+  const [undesignedLots, setUndesignedLots] = useState([]);
+  const [loadingUndesigned, setLoadingUndesigned] = useState(false);
+  const [undesignedSearch, setUndesignedSearch] = useState('');
+  const [undesignedFabricFilter, setUndesignedFabricFilter] = useState('all');
+  const [undesignedSort, setUndesignedSort] = useState('latest');
+  const [udPage, setUdPage] = useState(1);
+  const [udPageSize, setUdPageSize] = useState(10);
+
+  // Auto-select first design lot if available
   useEffect(() => {
-    if (activeReportTab === 'designer_audits' || activeReportTab === 'po_tracking') {
-      fetch(`${getBackendUrl()}/api/design-history`)
-        .then(res => res.ok ? res.json() : [])
-        .then(data => setDesignHistory(data))
-        .catch(err => console.error('Error fetching design history:', err));
+    if (!selectedLotId && designs.length > 0) {
+      setSelectedLotId(designs[0].id);
+    }
+  }, [designs, selectedLotId]);
 
-      fetch(`${getBackendUrl()}/api/zip-orders`)
-        .then(res => res.ok ? res.json() : [])
-        .then(data => setZipOrders(data))
-        .catch(err => console.error('Error fetching zip orders:', err));
+  // Load audit data on mount and tab changes
+  useEffect(() => {
+    const backendUrl = getBackendUrl();
 
-      fetch(`${getBackendUrl()}/api/doori-orders`)
-        .then(res => res.ok ? res.json() : [])
-        .then(data => setDooriOrders(data))
-        .catch(err => console.error('Error fetching doori orders:', err));
+    // Fetch design history
+    fetch(`${backendUrl}/api/design-history`)
+      .then(res => res.ok ? res.json() : [])
+      .then(data => setDesignHistory(data))
+      .catch(err => console.error('Error fetching design history:', err));
 
-      fetch(`${getBackendUrl()}/api/scans`)
+    // Fetch zip orders
+    fetch(`${backendUrl}/api/zip-orders`)
+      .then(res => res.ok ? res.json() : [])
+      .then(data => setZipOrders(data))
+      .catch(err => console.error('Error fetching zip orders:', err));
+
+    // Fetch doori orders
+    fetch(`${backendUrl}/api/doori-orders`)
+      .then(res => res.ok ? res.json() : [])
+      .then(data => setDooriOrders(data))
+      .catch(err => console.error('Error fetching doori orders:', err));
+
+    // Fetch scans
+    fetch(`${backendUrl}/api/scans`)
+      .then(res => res.ok ? res.json() : [])
+      .then(data => setScans(data))
+      .catch(err => console.error('Error fetching scans:', err));
+
+    // Fetch transfers
+    fetch(`${backendUrl}/api/transfers`)
+      .then(res => res.ok ? res.json() : [])
+      .then(data => setTransfers(data))
+      .catch(err => console.error('Error fetching transfers:', err));
+
+    // Fetch issue logs
+    fetch(`${backendUrl}/api/issue-logs`)
+      .then(res => res.ok ? res.json() : [])
+      .then(data => setFetchedIssueLogs(data))
+      .catch(err => console.error('Error fetching issue logs:', err));
+
+    // Fetch weight captures
+    fetch(`${backendUrl}/api/weight-capture`)
+      .then(res => res.ok ? res.json() : { success: false, data: [] })
+      .then(data => {
+        if (data.success && Array.isArray(data.data)) {
+          setWeightCaptures(data.data);
+        }
+      })
+      .catch(err => console.error('Error fetching weight captures:', err));
+
+    // Fetch undesigned lots
+    if (activeReportTab === 'undesigned_lots') {
+      setLoadingUndesigned(true);
+      fetch(`${backendUrl}/api/reports/undesigned-cutting-lots`)
         .then(res => res.ok ? res.json() : [])
-        .then(data => setScans(data))
-        .catch(err => console.error('Error fetching scans:', err));
-    } else if (activeReportTab === 'store_audits') {
-      // Fetch transfers
-      fetch(`${getBackendUrl()}/api/transfers`)
-        .then(res => res.ok ? res.json() : [])
-        .then(data => setTransfers(data))
-        .catch(err => console.error('Error fetching transfers:', err));
-      
-      // Fetch weight captures
-      fetch(`${getBackendUrl()}/api/weight-capture`)
-        .then(res => res.ok ? res.json() : { success: false, data: [] })
-        .then(data => {
-          if (data.success && Array.isArray(data.data)) {
-            setWeightCaptures(data.data);
-          }
-        })
-        .catch(err => console.error('Error fetching weight captures:', err));
+        .then(data => setUndesignedLots(data))
+        .catch(err => console.error('Error fetching undesigned lots:', err))
+        .finally(() => setLoadingUndesigned(false));
     }
   }, [activeReportTab]);
+
+  // Merge prop issueLogs with freshly fetched database issue logs
+  const allIssueLogs = (fetchedIssueLogs && fetchedIssueLogs.length > 0) ? fetchedIssueLogs : (issueLogs || []);
 
   // Calculate stats
   const totalPOValue = pos.reduce((sum, po) => sum + po.total, 0);
@@ -184,36 +416,48 @@ export default function ReportsHistoryView({
     const list = [];
     
     // 1. Issue Logs
-    (issueLogs || []).forEach(log => {
+    (allIssueLogs || []).forEach(log => {
+      let matList = [];
+      if (log.materials) {
+        try {
+          matList = typeof log.materials === 'string' ? JSON.parse(log.materials) : log.materials;
+        } catch (_) { matList = []; }
+      }
+      if (!Array.isArray(matList)) matList = [];
+      
+      const totalVolume = (log.volume !== undefined && log.volume !== null && !isNaN(Number(log.volume)))
+        ? Number(log.volume) 
+        : matList.reduce((s, it) => s + (Number(it.qty) || 0), 0);
+      
+      const isReturn = Boolean(log.isReturn);
+      const isReissue = Boolean(log.isReissue);
+      const matNames = matList.map(m => m.name || m.bomItemName).filter(Boolean).slice(0, 3).join(', ');
+
       list.push({
         id: `IS-${log.id}`,
-        type: 'Material Issue',
-        date: log.issuedAt,
-        details: `${log.qtyIssued} units of material issued for Lot #${log.lotId}`,
-        operator: log.issuedBy || 'Store Incharge',
-        tag: 'issue'
+        rawId: String(log.id),
+        type: isReturn ? 'Material Return' : (isReissue ? 'Material Re-Issue' : 'Material Issue'),
+        date: log.date || log.created_at || log.issuedAt || '',
+        details: `${totalVolume} units of ${matNames || 'material'} ${isReturn ? 'returned' : 'issued'} for Lot #${log.lotId || 'N/A'}${log.category ? ` (${log.category})` : ''}`,
+        operator: log.personName || log.issuedBy || 'Store Incharge',
+        tag: isReturn ? 'return' : 'issue',
+        rawLog: log,
+        matList: matList
       });
-      if (log.returnedQty > 0) {
-        list.push({
-          id: `RT-${log.id}`,
-          type: 'Material Return',
-          date: log.returnedAt || log.issuedAt,
-          details: `${log.returnedQty} units of material returned for Lot #${log.lotId}`,
-          operator: log.returnedBy || 'Store Incharge',
-          tag: 'return'
-        });
-      }
     });
 
     // 2. Transfers
     (transfers || []).forEach(t => {
+      const qtyVal = t.quantity !== undefined ? t.quantity : (t.qty !== undefined ? t.qty : 1);
       list.push({
         id: `TR-${t.id}`,
+        rawId: String(t.id),
         type: 'Stock Transfer',
         date: t.transferredAt,
-        details: `${t.qty} units of ${t.materialName || 'trims'} transferred from ${t.fromLocation || 'Store'} to ${t.toLocation}`,
-        operator: t.transferredBy || 'System',
-        tag: 'transfer'
+        details: `${qtyVal} units of ${t.materialName || 'trims'} transferred from ${t.fromLocation || 'Store'} to ${t.toLocation || 'Bin'}`,
+        operator: t.operator || t.transferredBy || 'System',
+        tag: 'transfer',
+        rawLog: t
       });
     });
 
@@ -221,16 +465,22 @@ export default function ReportsHistoryView({
     (weightCaptures || []).forEach(wc => {
       list.push({
         id: `WC-${wc.id}`,
+        rawId: String(wc.id),
         type: 'Material Add',
         date: wc.capturedAt,
-        details: `Weighed ${wc.pieces || 0} pieces of ${wc.materialName || 'material'} (Net: ${wc.netWeightKg || 0} kg) for Lot #${wc.lotNo || '—'}`,
+        details: `Weighed ${wc.pieces || 0} pieces of ${wc.materialName || 'material'} (Net: ${Number(wc.netWeightKg || 0).toFixed(3)} kg) for ${wc.poNumber ? `PO #${wc.poNumber}` : `Lot #${wc.lotNo || '—'}`}`,
         operator: wc.storeIncharge || 'Weighbridge Operator',
-        tag: 'weight'
+        tag: 'weight',
+        rawLog: wc
       });
     });
 
     // Sort by date descending
-    return list.sort((a, b) => new Date(b.date) - new Date(a.date));
+    return list.sort((a, b) => {
+      const timeA = a.date ? (new Date(a.date).getTime() || 0) : 0;
+      const timeB = b.date ? (new Date(b.date).getTime() || 0) : 0;
+      return timeB - timeA;
+    });
   };
 
   const applyDateFilter = (dateStr, filter) => {
@@ -260,19 +510,20 @@ export default function ReportsHistoryView({
 
   const getStoreLogDetails = (idStr) => {
     if (!idStr) return null;
-    const [prefix, rawId] = idStr.split('-');
-    const parsedId = Number(rawId);
+    const parts = String(idStr).split('-');
+    const prefix = parts[0];
+    const rawId = parts.slice(1).join('-'); // handles string IDs like "MI3457"
     
     if (prefix === 'IS' || prefix === 'RT') {
-      const log = (issueLogs || []).find(l => Number(l.id) === parsedId);
+      const log = (allIssueLogs || []).find(l => String(l.id).trim().toLowerCase() === String(rawId).trim().toLowerCase());
       return log ? { type: prefix, data: log } : null;
     }
     if (prefix === 'TR') {
-      const t = (transfers || []).find(x => Number(x.id) === parsedId);
+      const t = (transfers || []).find(x => String(x.id).trim().toLowerCase() === String(rawId).trim().toLowerCase());
       return t ? { type: 'TR', data: t } : null;
     }
     if (prefix === 'WC') {
-      const wc = (weightCaptures || []).find(w => Number(w.id) === parsedId);
+      const wc = (weightCaptures || []).find(w => String(w.id).trim().toLowerCase() === String(rawId).trim().toLowerCase());
       return wc ? { type: 'WC', data: wc } : null;
     }
     return null;
@@ -350,27 +601,77 @@ export default function ReportsHistoryView({
   const getPoTrackingList = () => {
     const list = [];
 
-    // Helper: calculate received qty from scans
-    const getReceivedQty = (lotNo) => {
-      const lotStr = String(lotNo).toLowerCase().trim();
-      return scans
-        .filter(s => String(s.lot_number).toLowerCase().trim() === lotStr && s.scan_type === 'material_in')
+    // Helper: calculate received qty from scans and weight captures
+    const getReceivedQty = (lotNo, poNum) => {
+      const lotStr = String(lotNo || '').toLowerCase().trim();
+      const poStr = String(poNum || '').toLowerCase().trim();
+      
+      const scanQty = (scans || [])
+        .filter(s => {
+          const sLot = String(s.lot_number || '').toLowerCase().trim();
+          const isMatIn = s.scan_type === 'material_in' || s.scan_type === 'weight_in';
+          return isMatIn && ((lotStr && sLot === lotStr) || (poStr && (sLot === poStr || sLot.includes(poStr) || poStr.includes(sLot))));
+        })
         .reduce((sum, s) => sum + (Number(s.quantity) || 0), 0);
+
+      const wcQty = (weightCaptures || [])
+        .filter(w => {
+          const wPo = String(w.poNumber || '').toLowerCase().trim();
+          const wLot = String(w.lotNo || '').toLowerCase().trim();
+          return (poStr && (wPo === poStr || wPo.includes(poStr))) || (lotStr && (wLot === lotStr || wLot.includes(lotStr)));
+        })
+        .reduce((sum, w) => sum + (Number(w.pieces) || 0), 0);
+
+      return scanQty > 0 ? scanQty : wcQty;
     };
 
-    // Helper: find scan details by type
-    const findScan = (lotNo, type) => {
-      const lotStr = String(lotNo).toLowerCase().trim();
-      return scans.find(s => String(s.lot_number).toLowerCase().trim() === lotStr && s.scan_type === type);
+    // Helper: find scan or weight capture details by type
+    const findScan = (lotNo, poNum, type) => {
+      const lotStr = String(lotNo || '').toLowerCase().trim();
+      const poStr = String(poNum || '').toLowerCase().trim();
+
+      const foundScan = (scans || []).find(s => {
+        const sLot = String(s.lot_number || '').toLowerCase().trim();
+        return s.scan_type === type && ((lotStr && sLot === lotStr) || (poStr && (sLot === poStr || sLot.includes(poStr) || poStr.includes(sLot))));
+      });
+
+      if (foundScan) return foundScan;
+
+      if (type === 'material_in') {
+        const foundWc = (weightCaptures || []).find(w => {
+          const wPo = String(w.poNumber || '').toLowerCase().trim();
+          const wLot = String(w.lotNo || '').toLowerCase().trim();
+          return (poStr && (wPo === poStr || wPo.includes(poStr))) || (lotStr && (wLot === lotStr || wLot.includes(lotStr)));
+        });
+        if (foundWc) {
+          return {
+            person_name: foundWc.storeIncharge || 'Store Operator',
+            scanned_at: foundWc.capturedAt,
+            quantity: foundWc.pieces
+          };
+        }
+      }
+
+      return null;
     };
 
     // 1. Normal POs
     (pos || []).forEach(po => {
-      const reqQty = po.items ? po.items.reduce((sum, item) => sum + (Number(item.qty) || 0), 0) : 0;
-      const recQty = getReceivedQty(po.lotId || po.poNumber);
+      let poMaterials = [];
+      if (po.items) {
+        try {
+          const itms = typeof po.items === 'string' ? JSON.parse(po.items) : po.items;
+          if (Array.isArray(itms)) {
+            poMaterials = itms.map(i => (i.name || i.description || i.item || '').trim()).filter(Boolean);
+          }
+        } catch (_) {}
+      }
+
+      const reqQty = po.items ? (typeof po.items === 'string' ? JSON.parse(po.items || '[]') : po.items).reduce((sum, item) => sum + (Number(item.qty) || 0), 0) : 0;
+      const recQty = getReceivedQty(po.lotId, po.poNumber);
       
-      const gateScan = findScan(po.lotId || po.poNumber, 'gate_entry');
-      const recScan = findScan(po.lotId || po.poNumber, 'material_in');
+      const gateScan = findScan(po.lotId, po.poNumber, 'gate_entry');
+      const recScan = findScan(po.lotId, po.poNumber, 'material_in');
 
       list.push({
         id: po.poNumber,
@@ -380,56 +681,59 @@ export default function ReportsHistoryView({
         supplier: po.vendorName || '—',
         requestedQty: reqQty,
         receivedQty: recQty,
+        materials: poMaterials,
         gatePerson: gateScan ? gateScan.person_name : (po.gatePerson || '—'),
-        gateDate: gateScan ? new Date(gateScan.scanned_at).toLocaleDateString() : (po.gateDate || '—'),
+        gateDate: gateScan ? new Date(gateScan.scanned_at).toLocaleDateString('en-IN') : (po.gateDate || '—'),
         receiver: recScan ? recScan.person_name : (po.receivedBy || '—'),
-        receivedDate: recScan ? new Date(recScan.scanned_at).toLocaleDateString() : (po.receivedDate || '—')
+        receivedDate: recScan ? new Date(recScan.scanned_at).toLocaleDateString('en-IN') : (po.receivedDate || '—')
       });
     });
 
     // 2. Zip POs
     (zipOrders || []).forEach(z => {
       const reqQty = Number(z.Total_Pieces) || 0;
-      const recQty = getReceivedQty(z.Lot_Number);
+      const recQty = getReceivedQty(z.Lot_Number, z.po_number);
 
-      const gateScan = findScan(z.Lot_Number, 'gate_entry');
-      const recScan = findScan(z.Lot_Number, 'material_in');
+      const gateScan = findScan(z.Lot_Number, z.po_number, 'gate_entry');
+      const recScan = findScan(z.Lot_Number, z.po_number, 'material_in');
 
       list.push({
-        id: `ZIP-${z.Lot_Number}`,
+        id: z.po_number || `ZIP-${z.Lot_Number}${z.version > 1 ? `-V${z.version}` : ''}`,
         lotId: z.Lot_Number,
         type: 'Zip Purcharge Orders',
         tag: 'zip',
-        supplier: z.Supplier_Name || '—',
+        supplier: z.Supplier_Name || z.Party_Name || z.Brand || z.Brand_CH || 'YKK / Zipper Supplier',
         requestedQty: reqQty,
         receivedQty: recQty,
+        materials: ['Zipper', z.ch_fabric || z.Fabric, z.Style].filter(Boolean),
         gatePerson: gateScan ? gateScan.person_name : (z.Gate_Entry_Person || '—'),
-        gateDate: gateScan ? new Date(gateScan.scanned_at).toLocaleDateString() : (z.Gate_Entry_Date || '—'),
+        gateDate: gateScan ? new Date(gateScan.scanned_at).toLocaleDateString('en-IN') : (z.Gate_Entry_Date || '—'),
         receiver: recScan ? recScan.person_name : (z.Material_Received_By || '—'),
-        receivedDate: recScan ? new Date(recScan.scanned_at).toLocaleDateString() : (z.Material_Received_Date || '—')
+        receivedDate: recScan ? new Date(recScan.scanned_at).toLocaleDateString('en-IN') : (z.Material_Received_Date || '—')
       });
     });
 
     // 3. Doori POs
     (dooriOrders || []).forEach(d => {
       const reqQty = Number(d.Total_Pieces) || 0;
-      const recQty = getReceivedQty(d.Lot_Number);
+      const recQty = getReceivedQty(d.Lot_Number, d.po_number);
 
-      const gateScan = findScan(d.Lot_Number, 'gate_entry');
-      const recScan = findScan(d.Lot_Number, 'material_in');
+      const gateScan = findScan(d.Lot_Number, d.po_number, 'gate_entry');
+      const recScan = findScan(d.Lot_Number, d.po_number, 'material_in');
 
       list.push({
-        id: `DORI-${d.Lot_Number}`,
+        id: d.po_number || `DORI-${d.Lot_Number}${d.version > 1 ? `-V${d.version}` : ''}`,
         lotId: d.Lot_Number,
-        type: 'Doori PO',
+        type: 'Dori PO',
         tag: 'doori',
-        supplier: d.Supplier_Name || '—',
+        supplier: d.Supplier_Name || d.Party_Name || d.Brand || 'Dori / Trim Supplier',
         requestedQty: reqQty,
         receivedQty: recQty,
+        materials: ['Doori / Drawstring', d.Fabric, d.Style].filter(Boolean),
         gatePerson: gateScan ? gateScan.person_name : (d.Gate_Entry_Person || '—'),
-        gateDate: gateScan ? new Date(gateScan.scanned_at).toLocaleDateString() : (d.Gate_Entry_Date || '—'),
+        gateDate: gateScan ? new Date(gateScan.scanned_at).toLocaleDateString('en-IN') : (d.Gate_Entry_Date || '—'),
         receiver: recScan ? recScan.person_name : (d.Material_Received_By || '—'),
-        receivedDate: recScan ? new Date(recScan.scanned_at).toLocaleDateString() : (d.Material_Received_Date || '—')
+        receivedDate: recScan ? new Date(recScan.scanned_at).toLocaleDateString('en-IN') : (d.Material_Received_Date || '—')
       });
     });
 
@@ -443,10 +747,14 @@ export default function ReportsHistoryView({
           qty: 0,
           supplier: s.supplier_name,
           person: s.person_name,
-          date: s.scanned_at
+          date: s.scanned_at,
+          materials: []
         };
       }
       rgpGroup[key].qty += (Number(s.quantity) || 0);
+      if (s.material_name && !rgpGroup[key].materials.includes(s.material_name)) {
+        rgpGroup[key].materials.push(s.material_name);
+      }
     });
 
     Object.keys(rgpGroup).forEach(lotNo => {
@@ -465,6 +773,7 @@ export default function ReportsHistoryView({
         supplier: group.supplier || '—',
         requestedQty: group.qty, // Sent out
         receivedQty: recQty, // Returned back
+        materials: group.materials.length > 0 ? group.materials : ['Fabric / Trim'],
         gatePerson: group.person || '—', // Dispatcher
         gateDate: new Date(group.date).toLocaleDateString(), // Dispatch date
         receiver: returnScan ? returnScan.person_name : '—', // Receiver back
@@ -474,6 +783,20 @@ export default function ReportsHistoryView({
 
     return list;
   };
+
+  // Extract unique materials across all PO tracking items
+  const uniquePtMaterials = React.useMemo(() => {
+    const list = getPoTrackingList();
+    const set = new Set();
+    list.forEach(item => {
+      if (Array.isArray(item.materials)) {
+        item.materials.forEach(m => {
+          if (m && String(m).trim()) set.add(String(m).trim());
+        });
+      }
+    });
+    return Array.from(set).sort();
+  }, [pos, zipOrders, dooriOrders, scans, weightCaptures]);
 
   // Filtered Sourcing & PO Tracking
   const filteredPtList = sortByDate(
@@ -485,7 +808,8 @@ export default function ReportsHistoryView({
         String(item.lotId).toLowerCase().includes(query) ||
         (item.supplier || '').toLowerCase().includes(query) ||
         (item.gatePerson || '').toLowerCase().includes(query) ||
-        (item.receiver || '').toLowerCase().includes(query)
+        (item.receiver || '').toLowerCase().includes(query) ||
+        (Array.isArray(item.materials) && item.materials.some(m => String(m).toLowerCase().includes(query)))
       );
 
       // 2. Type Filter
@@ -502,11 +826,16 @@ export default function ReportsHistoryView({
 
       const matchesStatus = ptStatusFilter === 'all' || status === ptStatusFilter;
 
-      // 4. Date Filter
+      // 4. Material Filter
+      const matchesMaterial = ptMaterialFilter === 'all' || (
+        Array.isArray(item.materials) && item.materials.some(m => String(m).toLowerCase() === ptMaterialFilter.toLowerCase())
+      );
+
+      // 5. Date Filter
       const dateToCheck = item.receivedDate !== '—' ? item.receivedDate : item.gateDate;
       const matchesDate = ptDateFilter === 'all' || applyDateFilter(dateToCheck, ptDateFilter);
 
-      return matchesSearch && matchesType && matchesStatus && matchesDate;
+      return matchesSearch && matchesType && matchesStatus && matchesMaterial && matchesDate;
     }),
     'receivedDate',
     ptSort
@@ -533,12 +862,13 @@ export default function ReportsHistoryView({
       <div className="print-hide" style={{
         display: 'flex',
         backgroundColor: 'var(--bg-secondary)',
-        padding: '4px',
-        borderRadius: 'var(--border-radius-sm)',
+        padding: '5px',
+        borderRadius: '10px',
         border: '1px solid var(--border-color)',
         marginBottom: '24px',
         width: 'fit-content',
-        gap: '4px'
+        gap: '6px',
+        flexWrap: 'wrap'
       }}>
         <button
           type="button"
@@ -547,18 +877,19 @@ export default function ReportsHistoryView({
             padding: '8px 16px',
             fontSize: '13px',
             fontWeight: '600',
-            borderRadius: '6px',
+            borderRadius: '8px',
             border: 'none',
             cursor: 'pointer',
-            backgroundColor: activeReportTab === 'material_ledger' ? 'var(--accent-color)' : 'transparent',
+            background: activeReportTab === 'material_ledger' ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : 'transparent',
             color: activeReportTab === 'material_ledger' ? '#ffffff' : 'var(--text-main)',
+            boxShadow: activeReportTab === 'material_ledger' ? '0 2px 8px rgba(99, 102, 241, 0.35)' : 'none',
             transition: 'all 0.2s',
             display: 'flex',
             alignItems: 'center',
             gap: '6px'
           }}
         >
-          <ClipboardList size={14} />
+          <ClipboardList size={15} style={{ color: activeReportTab === 'material_ledger' ? '#ffffff' : '#6366f1' }} />
           <span>Material Ledger</span>
         </button>
         <button
@@ -568,18 +899,19 @@ export default function ReportsHistoryView({
             padding: '8px 16px',
             fontSize: '13px',
             fontWeight: '600',
-            borderRadius: '6px',
+            borderRadius: '8px',
             border: 'none',
             cursor: 'pointer',
-            backgroundColor: activeReportTab === 'designer_audits' ? 'var(--accent-color)' : 'transparent',
+            background: activeReportTab === 'designer_audits' ? 'linear-gradient(135deg, #7c3aed, #8b5cf6)' : 'transparent',
             color: activeReportTab === 'designer_audits' ? '#ffffff' : 'var(--text-main)',
+            boxShadow: activeReportTab === 'designer_audits' ? '0 2px 8px rgba(139, 92, 246, 0.35)' : 'none',
             transition: 'all 0.2s',
             display: 'flex',
             alignItems: 'center',
             gap: '6px'
           }}
         >
-          <Users size={14} />
+          <Users size={15} style={{ color: activeReportTab === 'designer_audits' ? '#ffffff' : '#8b5cf6' }} />
           <span>Designer Audits</span>
         </button>
         <button
@@ -589,18 +921,19 @@ export default function ReportsHistoryView({
             padding: '8px 16px',
             fontSize: '13px',
             fontWeight: '600',
-            borderRadius: '6px',
+            borderRadius: '8px',
             border: 'none',
             cursor: 'pointer',
-            backgroundColor: activeReportTab === 'store_audits' ? 'var(--accent-color)' : 'transparent',
+            background: activeReportTab === 'store_audits' ? 'linear-gradient(135deg, #059669, #10b981)' : 'transparent',
             color: activeReportTab === 'store_audits' ? '#ffffff' : 'var(--text-main)',
+            boxShadow: activeReportTab === 'store_audits' ? '0 2px 8px rgba(16, 185, 129, 0.35)' : 'none',
             transition: 'all 0.2s',
             display: 'flex',
             alignItems: 'center',
             gap: '6px'
           }}
         >
-          <Scale size={14} />
+          <Scale size={15} style={{ color: activeReportTab === 'store_audits' ? '#ffffff' : '#10b981' }} />
           <span>Store Audits</span>
         </button>
         <button
@@ -610,19 +943,42 @@ export default function ReportsHistoryView({
             padding: '8px 16px',
             fontSize: '13px',
             fontWeight: '600',
-            borderRadius: '6px',
+            borderRadius: '8px',
             border: 'none',
             cursor: 'pointer',
-            backgroundColor: activeReportTab === 'po_tracking' ? 'var(--accent-color)' : 'transparent',
+            background: activeReportTab === 'po_tracking' ? 'linear-gradient(135deg, #2563eb, #3b82f6)' : 'transparent',
             color: activeReportTab === 'po_tracking' ? '#ffffff' : 'var(--text-main)',
+            boxShadow: activeReportTab === 'po_tracking' ? '0 2px 8px rgba(59, 130, 246, 0.35)' : 'none',
             transition: 'all 0.2s',
             display: 'flex',
             alignItems: 'center',
             gap: '6px'
           }}
         >
-          <Truck size={14} />
+          <Truck size={15} style={{ color: activeReportTab === 'po_tracking' ? '#ffffff' : '#3b82f6' }} />
           <span>PO Sourcing Tracking</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveReportTab('undesigned_lots')}
+          style={{
+            padding: '8px 16px',
+            fontSize: '13px',
+            fontWeight: '600',
+            borderRadius: '8px',
+            border: 'none',
+            cursor: 'pointer',
+            background: activeReportTab === 'undesigned_lots' ? 'linear-gradient(135deg, #d97706, #f59e0b)' : 'transparent',
+            color: activeReportTab === 'undesigned_lots' ? '#ffffff' : 'var(--text-main)',
+            boxShadow: activeReportTab === 'undesigned_lots' ? '0 2px 8px rgba(245, 158, 11, 0.35)' : 'none',
+            transition: 'all 0.2s',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}
+        >
+          <Scissors size={15} style={{ color: activeReportTab === 'undesigned_lots' ? '#ffffff' : '#f59e0b' }} />
+          <span>Undesigned Cutting Lots ({undesignedLots.length || 0})</span>
         </button>
       </div>
 
@@ -951,7 +1307,9 @@ export default function ReportsHistoryView({
                     </td>
                   </tr>
                 ) : (
-                  filteredDesignerAudits.map((h, idx) => {
+                  filteredDesignerAudits
+                    .slice((dhPage - 1) * dhPageSize, dhPage * dhPageSize)
+                    .map((h, idx) => {
                     const act = String(h.action || 'created').toLowerCase();
                     const badgeColor = act.includes('created') || act.includes('init')
                       ? { backgroundColor: 'rgba(59, 130, 246, 0.12)', color: '#3b82f6' }
@@ -1095,6 +1453,14 @@ export default function ReportsHistoryView({
                 )}
               </tbody>
             </table>
+            <TablePagination
+              totalItems={filteredDesignerAudits.length}
+              currentPage={dhPage}
+              pageSize={dhPageSize}
+              themeColor="#8b5cf6"
+              onPageChange={setDhPage}
+              onPageSizeChange={setDhPageSize}
+            />
           </div>
         </div>
       )}
@@ -1191,7 +1557,9 @@ export default function ReportsHistoryView({
                     </td>
                   </tr>
                 ) : (
-                  filteredStoreAudits.map((s, idx) => {
+                  filteredStoreAudits
+                    .slice((saPage - 1) * saPageSize, saPage * saPageSize)
+                    .map((s, idx) => {
                     const badgeColor = s.tag === 'issue'
                       ? { backgroundColor: 'rgba(239, 68, 68, 0.12)', color: '#ef4444' }
                       : s.tag === 'return'
@@ -1202,6 +1570,21 @@ export default function ReportsHistoryView({
 
                     const detailObj = getStoreLogDetails(s.id);
                     const hasDetails = !!detailObj;
+
+                    // Format date gracefully
+                    let displayDateStr = '—';
+                    if (s.date) {
+                      if (typeof s.date === 'string' && (s.date.includes('/') || (s.date.includes(':') && !s.date.includes('T')))) {
+                        displayDateStr = s.date;
+                      } else {
+                        const dObj = new Date(s.date);
+                        if (!isNaN(dObj.getTime())) {
+                          displayDateStr = dObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                        } else {
+                          displayDateStr = String(s.date);
+                        }
+                      }
+                    }
 
                     return (
                       <React.Fragment key={s.id || idx}>
@@ -1215,7 +1598,7 @@ export default function ReportsHistoryView({
                           <td style={{ fontWeight: '600' }}>{s.operator}</td>
                           <td style={{ fontSize: '13px' }}>{s.details}</td>
                           <td style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                            {s.date ? new Date(s.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
+                            {displayDateStr}
                           </td>
                           <td style={{ textAlign: 'center' }}>
                             {hasDetails ? (
@@ -1227,7 +1610,7 @@ export default function ReportsHistoryView({
                                   setExpandedStoreLogId(expandedStoreLogId === s.id ? null : s.id);
                                 }}
                               >
-                                {expandedStoreLogId === s.id ? 'Hide details' : 'Inspect'}
+                                {expandedStoreLogId === s.id ? 'Hide Details' : 'Inspect'}
                               </button>
                             ) : (
                               <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontStyle: 'italic' }}>No Details</span>
@@ -1237,78 +1620,128 @@ export default function ReportsHistoryView({
                         {expandedStoreLogId === s.id && hasDetails && (
                           <tr style={{ background: 'var(--bg-primary, #f8fafc)' }}>
                             <td colSpan="6" style={{ padding: '16px', borderLeft: '4px solid var(--accent-color)' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                <h4 style={{ fontSize: '12px', fontWeight: '800', color: 'var(--text-main)', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px', marginBottom: '8px' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                <h4 style={{ fontSize: '12px', fontWeight: '800', color: 'var(--text-main)', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px' }}>
                                   📦 Detailed Transaction Properties — {s.type} Log ({s.id})
                                 </h4>
                                 
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-                                  {/* Render properties dynamically depending on the log type */}
-                                  {(detailObj.type === 'IS' || detailObj.type === 'RT') && (
-                                    <>
-                                      <div style={{ fontSize: '12px' }}>
-                                        <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Manufacturing Lot</span>
-                                        <strong>Lot #{detailObj.data.lotId}</strong>
-                                      </div>
-                                      <div style={{ fontSize: '12px' }}>
-                                        <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Material description</span>
-                                        <strong>{detailObj.data.materialName} ({detailObj.data.materialCode})</strong>
-                                      </div>
-                                      <div style={{ fontSize: '12px' }}>
-                                        <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>supervisor / Department</span>
-                                        <span>{detailObj.data.supervisor} / {detailObj.data.department}</span>
-                                      </div>
-                                      <div style={{ fontSize: '12px' }}>
-                                        <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Quantity issue / return</span>
-                                        <span style={{ fontWeight: 'bold', color: detailObj.type === 'IS' ? '#ef4444' : '#10b981' }}>
-                                          {detailObj.type === 'IS' ? `${detailObj.data.qtyIssued} units issued` : `${detailObj.data.returnedQty} units returned`}
-                                        </span>
-                                      </div>
-                                    </>
-                                  )}
+                                {/* Render properties dynamically depending on the log type */}
+                                {(detailObj.type === 'IS' || detailObj.type === 'RT') && (() => {
+                                  let matItems = [];
+                                  if (detailObj.data.materials) {
+                                    try {
+                                      matItems = typeof detailObj.data.materials === 'string' ? JSON.parse(detailObj.data.materials) : detailObj.data.materials;
+                                    } catch (_) { matItems = []; }
+                                  }
+                                  if (!Array.isArray(matItems)) matItems = [];
 
-                                  {detailObj.type === 'TR' && (
-                                    <>
-                                      <div style={{ fontSize: '12px' }}>
-                                        <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Material Description</span>
-                                        <strong>{detailObj.data.materialName} ({detailObj.data.materialCode})</strong>
+                                  return (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', background: 'var(--bg-secondary, #ffffff)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                                        <div>
+                                          <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Manufacturing Lot</span>
+                                          <strong style={{ color: 'var(--accent-color)', fontSize: '13px' }}>Lot #{detailObj.data.lotId || 'N/A'}</strong>
+                                        </div>
+                                        <div>
+                                          <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Garment Category</span>
+                                          <strong>{detailObj.data.category || 'Garment'}</strong>
+                                        </div>
+                                        <div>
+                                          <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Issued By / Operator</span>
+                                          <strong>{detailObj.data.personName || 'Store Incharge'}</strong>
+                                        </div>
+                                        <div>
+                                          <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Transaction Date</span>
+                                          <span>{detailObj.data.date || '—'}</span>
+                                        </div>
+                                        <div>
+                                          <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Total Volume / Qty</span>
+                                          <strong style={{ color: detailObj.type === 'IS' ? '#ef4444' : '#10b981', fontSize: '13px' }}>
+                                            {detailObj.data.volume !== undefined ? detailObj.data.volume : matItems.reduce((sum, it) => sum + (Number(it.qty) || 0), 0)} units {detailObj.type === 'IS' ? 'Issued' : 'Returned'}
+                                          </strong>
+                                        </div>
                                       </div>
-                                      <div style={{ fontSize: '12px' }}>
-                                        <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>From Location</span>
-                                        <span>{detailObj.data.fromLocation || 'Store Bin'}</span>
-                                      </div>
-                                      <div style={{ fontSize: '12px' }}>
-                                        <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>To Location</span>
-                                        <span>{detailObj.data.toLocation}</span>
-                                      </div>
-                                      <div style={{ fontSize: '12px' }}>
-                                        <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Transfer quantity</span>
-                                        <strong style={{ color: 'var(--accent-color)' }}>{detailObj.data.qty} units</strong>
-                                      </div>
-                                    </>
-                                  )}
 
-                                  {detailObj.type === 'WC' && (
-                                    <>
-                                      <div style={{ fontSize: '12px' }}>
-                                        <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Associated Lot</span>
-                                        <strong>Lot #{detailObj.data.lotNo}</strong>
-                                      </div>
-                                      <div style={{ fontSize: '12px' }}>
-                                        <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>material name</span>
-                                        <strong>{detailObj.data.materialName}</strong>
-                                      </div>
-                                      <div style={{ fontSize: '12px' }}>
-                                        <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Net weight / piece weight</span>
-                                        <strong>{Number(detailObj.data.netWeightKg).toFixed(3)} kg</strong>
-                                      </div>
-                                      <div style={{ fontSize: '12px' }}>
-                                        <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Total pieces / Packets</span>
-                                        <span>{detailObj.data.pieces} pcs / {detailObj.data.packets} pkts</span>
-                                      </div>
-                                    </>
-                                  )}
-                                </div>
+                                      {matItems.length > 0 ? (
+                                        <div style={{ background: 'var(--bg-secondary, #ffffff)', borderRadius: '8px', border: '1px solid var(--border-color)', overflow: 'hidden' }}>
+                                          <div style={{ padding: '8px 12px', background: 'rgba(59, 130, 246, 0.08)', borderBottom: '1px solid var(--border-color)', fontSize: '11px', fontWeight: '800', color: 'var(--text-main)', textTransform: 'uppercase' }}>
+                                            📋 Itemized Accessory Breakdown ({matItems.length} items)
+                                          </div>
+                                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                                            <thead>
+                                              <tr style={{ background: 'var(--bg-primary, #f8fafc)', borderBottom: '1px solid var(--border-color)' }}>
+                                                <th style={{ padding: '8px 12px', textAlign: 'left' }}>BOM Component</th>
+                                                <th style={{ padding: '8px 12px', textAlign: 'left' }}>Material / Trim Name</th>
+                                                <th style={{ padding: '8px 12px', textAlign: 'right' }}>Issued Quantity</th>
+                                                <th style={{ padding: '8px 12px', textAlign: 'center' }}>Unit</th>
+                                              </tr>
+                                            </thead>
+                                            <tbody>
+                                              {matItems.map((itm, itmIdx) => (
+                                                <tr key={itmIdx} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                                                  <td style={{ padding: '8px 12px', fontWeight: '700', color: 'var(--accent-color)' }}>{itm.bomItemName || itm.name || 'Accessory'}</td>
+                                                  <td style={{ padding: '8px 12px' }}>{itm.name || itm.description || '—'}</td>
+                                                  <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '700', color: '#10b981' }}>{itm.qty || itm.totalRequired || 0}</td>
+                                                  <td style={{ padding: '8px 12px', textAlign: 'center', color: 'var(--text-muted)' }}>{itm.unit || 'pcs'}</td>
+                                                </tr>
+                                              ))}
+                                            </tbody>
+                                          </table>
+                                        </div>
+                                      ) : (
+                                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontStyle: 'italic', padding: '8px' }}>
+                                          No itemized accessory list recorded for this issue slip.
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
+
+                                {detailObj.type === 'TR' && (
+                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+                                    <div style={{ fontSize: '12px' }}>
+                                      <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Material Description</span>
+                                      <strong>{detailObj.data.materialName} ({detailObj.data.materialCode})</strong>
+                                    </div>
+                                    <div style={{ fontSize: '12px' }}>
+                                      <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>From Location</span>
+                                      <span>{detailObj.data.fromLocation || 'Store Bin'}</span>
+                                    </div>
+                                    <div style={{ fontSize: '12px' }}>
+                                      <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>To Location</span>
+                                      <span>{detailObj.data.toLocation}</span>
+                                    </div>
+                                    <div style={{ fontSize: '12px' }}>
+                                      <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Transfer quantity</span>
+                                      <strong style={{ color: 'var(--accent-color)' }}>{detailObj.data.quantity || detailObj.data.qty} units ({detailObj.data.transferType || 'packet'})</strong>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {detailObj.type === 'WC' && (
+                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+                                    <div style={{ fontSize: '12px' }}>
+                                      <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Associated Lot / PO</span>
+                                      <strong>{detailObj.data.poNumber ? `PO #${detailObj.data.poNumber}` : (detailObj.data.lotNo ? `Lot #${detailObj.data.lotNo}` : '—')}</strong>
+                                    </div>
+                                    <div style={{ fontSize: '12px' }}>
+                                      <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Material name</span>
+                                      <strong>{detailObj.data.materialName} ({detailObj.data.materialCode})</strong>
+                                    </div>
+                                    <div style={{ fontSize: '12px' }}>
+                                      <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Net weight / piece weight</span>
+                                      <strong>{Number(detailObj.data.netWeightKg || 0).toFixed(3)} kg</strong>
+                                    </div>
+                                    <div style={{ fontSize: '12px' }}>
+                                      <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Total pieces / Packets</span>
+                                      <span>{detailObj.data.pieces} pcs / {detailObj.data.packets} pkts</span>
+                                    </div>
+                                    <div style={{ fontSize: '12px' }}>
+                                      <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '10px', textTransform: 'uppercase' }}>Location & Incharge</span>
+                                      <span>{detailObj.data.storeLocation || '—'} (by {detailObj.data.storeIncharge || 'Store'})</span>
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -1319,6 +1752,14 @@ export default function ReportsHistoryView({
                 )}
               </tbody>
             </table>
+            <TablePagination
+              totalItems={filteredStoreAudits.length}
+              currentPage={saPage}
+              pageSize={saPageSize}
+              themeColor="#10b981"
+              onPageChange={setSaPage}
+              onPageSizeChange={setSaPageSize}
+            />
           </div>
         </div>
       )}
@@ -1378,6 +1819,16 @@ export default function ReportsHistoryView({
                 <option value="pending">Pending</option>
               </select>
               <select
+                value={ptMaterialFilter}
+                onChange={(e) => setPtMaterialFilter(e.target.value)}
+                style={styles.select}
+              >
+                <option value="all">🧵 All Materials</option>
+                {uniquePtMaterials.map(m => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+              <select
                 value={ptDateFilter}
                 onChange={(e) => setPtDateFilter(e.target.value)}
                 style={styles.select}
@@ -1395,10 +1846,10 @@ export default function ReportsHistoryView({
                 <option value="latest">⬇ Latest First</option>
                 <option value="oldest">⬆ Oldest First</option>
               </select>
-              {(ptSearchQuery || ptTypeFilter !== 'all' || ptStatusFilter !== 'all' || ptDateFilter !== 'all' || ptSort !== 'latest') && (
+              {(ptSearchQuery || ptTypeFilter !== 'all' || ptStatusFilter !== 'all' || ptMaterialFilter !== 'all' || ptDateFilter !== 'all' || ptSort !== 'latest') && (
                 <button
                   className="btn btn-secondary btn-sm"
-                  onClick={() => { setPtSearchQuery(''); setPtTypeFilter('all'); setPtStatusFilter('all'); setPtDateFilter('all'); setPtSort('latest'); }}
+                  onClick={() => { setPtSearchQuery(''); setPtTypeFilter('all'); setPtStatusFilter('all'); setPtMaterialFilter('all'); setPtDateFilter('all'); setPtSort('latest'); }}
                   style={{ ...styles.btn, padding: '0 12px' }}
                 >
                   Reset
@@ -1430,7 +1881,9 @@ export default function ReportsHistoryView({
                     </td>
                   </tr>
                 ) : (
-                  filteredPtList.map((item, idx) => {
+                  filteredPtList
+                    .slice((ptPage - 1) * ptPageSize, ptPage * ptPageSize)
+                    .map((item, idx) => {
                     const balance = Math.max(0, item.requestedQty - item.receivedQty);
                     
                     // Determine Status
@@ -1448,6 +1901,15 @@ export default function ReportsHistoryView({
                       badgeColor = { backgroundColor: 'rgba(59, 130, 246, 0.12)', color: '#3b82f6' };
                     }
 
+                    // Determine Type Badge
+                    const typeBadge = item.tag === 'zip'
+                      ? { backgroundColor: 'rgba(139, 92, 246, 0.12)', color: '#7c3aed', border: '1px solid rgba(139, 92, 246, 0.25)' }
+                      : item.tag === 'doori'
+                      ? { backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#d97706', border: '1px solid rgba(245, 158, 11, 0.25)' }
+                      : item.tag === 'rgp'
+                      ? { backgroundColor: 'rgba(239, 68, 68, 0.12)', color: '#dc2626', border: '1px solid rgba(239, 68, 68, 0.25)' }
+                      : { backgroundColor: 'rgba(59, 130, 246, 0.12)', color: '#2563eb', border: '1px solid rgba(59, 130, 246, 0.25)' };
+
                     // Grab all scans related to this lot/PO to show detailed scanner history
                     const lotStr = String(item.lotId).toLowerCase().trim();
                     const relatedScans = (scans || []).filter(s => 
@@ -1460,12 +1922,12 @@ export default function ReportsHistoryView({
                         <tr style={{ cursor: 'pointer' }} onClick={() => setExpandedPtId(expandedPtId === item.id ? null : item.id)}>
                           <td style={{ fontWeight: 'bold', color: 'var(--text-muted)' }}>{item.id}</td>
                           <td>
-                            <span className="status-badge" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-main)', fontSize: '11px', fontWeight: '600' }}>
+                            <span className="status-badge" style={{ ...typeBadge, fontSize: '11px', fontWeight: '700' }}>
                               {item.type}
                             </span>
                           </td>
                           <td>
-                            <span className="status-badge" style={{ backgroundColor: 'rgba(99, 102, 241, 0.1)', color: '#6366f1', fontSize: '11px', fontWeight: 'bold' }}>
+                            <span className="status-badge" style={{ backgroundColor: 'rgba(59, 130, 246, 0.12)', color: '#2563eb', border: '1px solid rgba(59, 130, 246, 0.25)', fontSize: '11px', fontWeight: 'bold' }}>
                               Lot #{item.lotId}
                             </span>
                           </td>
@@ -1498,26 +1960,26 @@ export default function ReportsHistoryView({
                             <td colSpan="9" style={{ padding: '20px', borderLeft: '4px solid var(--accent-color)' }}>
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-                                  <div style={{ backgroundColor: '#ffffff', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                                    <h4 style={{ fontSize: '11px', fontWeight: '800', color: '#333', textTransform: 'uppercase', margin: '0 0 8px 0', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px' }}>
+                                  <div style={{ backgroundColor: 'var(--bg-secondary, #ffffff)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                                    <h4 style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-main)', textTransform: 'uppercase', margin: '0 0 8px 0', borderBottom: '1px solid var(--border-color)', paddingBottom: '4px' }}>
                                       🛡️ Security Gate Check-in
                                     </h4>
                                     <div style={{ fontSize: '12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                      <div><span style={{ color: '#666' }}>Officer:</span> <strong>{item.gatePerson}</strong></div>
-                                      <div><span style={{ color: '#666' }}>Checked In:</span> <strong>{item.gateDate}</strong></div>
-                                      <div><span style={{ color: '#666' }}>Security Clear:</span> <strong style={{ color: '#10b981' }}>PASSED</strong></div>
+                                      <div><span style={{ color: 'var(--text-muted)' }}>Officer:</span> <strong>{item.gatePerson}</strong></div>
+                                      <div><span style={{ color: 'var(--text-muted)' }}>Checked In:</span> <strong>{item.gateDate}</strong></div>
+                                      <div><span style={{ color: 'var(--text-muted)' }}>Security Clear:</span> <strong style={{ color: '#10b981' }}>PASSED</strong></div>
                                     </div>
                                   </div>
 
-                                  <div style={{ backgroundColor: '#ffffff', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                                    <h4 style={{ fontSize: '11px', fontWeight: '800', color: '#333', textTransform: 'uppercase', margin: '0 0 8px 0', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px' }}>
+                                  <div style={{ backgroundColor: 'var(--bg-secondary, #ffffff)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                                    <h4 style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-main)', textTransform: 'uppercase', margin: '0 0 8px 0', borderBottom: '1px solid var(--border-color)', paddingBottom: '4px' }}>
                                       📦 Warehouse Store Receipt
                                     </h4>
                                     <div style={{ fontSize: '12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                      <div><span style={{ color: '#666' }}>Store Operator:</span> <strong>{item.receiver}</strong></div>
-                                      <div><span style={{ color: '#666' }}>Checked In:</span> <strong>{item.receivedDate}</strong></div>
+                                      <div><span style={{ color: 'var(--text-muted)' }}>Store Operator:</span> <strong>{item.receiver}</strong></div>
+                                      <div><span style={{ color: 'var(--text-muted)' }}>Checked In:</span> <strong>{item.receivedDate}</strong></div>
                                       <div>
-                                        <span style={{ color: '#666' }}>Status: </span>
+                                        <span style={{ color: 'var(--text-muted)' }}>Status: </span>
                                         <strong style={{ color: item.receivedQty >= item.requestedQty ? '#10b981' : '#f59e0b' }}>
                                           {item.receivedQty} / {item.requestedQty} Verified
                                         </strong>
@@ -1590,6 +2052,14 @@ export default function ReportsHistoryView({
                 )}
               </tbody>
             </table>
+            <TablePagination
+              totalItems={filteredPtList.length}
+              currentPage={ptPage}
+              pageSize={ptPageSize}
+              themeColor="#2563eb"
+              onPageChange={setPtPage}
+              onPageSizeChange={setPtPageSize}
+            />
           </div>
         </div>
       )}
@@ -1853,6 +2323,305 @@ export default function ReportsHistoryView({
           </div>
         </div>
       )}
+
+      {/* ── 5. UNDESIGNED CUTTING LOTS REPORT ── */}
+      {activeReportTab === 'undesigned_lots' && (
+        <div className="animate-scale">
+          {/* Header Summary Cards */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '20px' }}>
+            <div className="card" style={{ padding: '16px', borderLeft: '4px solid var(--accent-color)', backgroundColor: 'var(--bg-secondary)' }}>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Lots Pending Design</span>
+              <h3 style={{ margin: '6px 0 0 0', fontSize: '24px', fontWeight: '800', color: 'var(--text-main)' }}>
+                {undesignedLots.length}
+              </h3>
+            </div>
+            <div className="card" style={{ padding: '16px', borderLeft: '4px solid #10b981', backgroundColor: 'var(--bg-secondary)' }}>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Total Cutting Pieces</span>
+              <h3 style={{ margin: '6px 0 0 0', fontSize: '24px', fontWeight: '800', color: '#10b981' }}>
+                {undesignedLots.reduce((sum, l) => sum + (parseInt(l.Cutting_Qty) || 0), 0).toLocaleString()}
+              </h3>
+            </div>
+            <div className="card" style={{ padding: '16px', borderLeft: '4px solid #f59e0b', backgroundColor: 'var(--bg-secondary)' }}>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Unique Fabrics</span>
+              <h3 style={{ margin: '6px 0 0 0', fontSize: '24px', fontWeight: '800', color: '#f59e0b' }}>
+                {new Set(undesignedLots.map(l => (l.Fabric || '').trim()).filter(Boolean)).size}
+              </h3>
+            </div>
+          </div>
+
+          {/* Filter and Search Bar */}
+          <div className="panel print-hide" style={{ marginBottom: '20px', padding: '16px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', gap: '12px', flex: '1 1 300px', flexWrap: 'wrap' }}>
+                <div style={{ position: 'relative', flex: '1 1 200px' }}>
+                  <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Search Lot Number, Style, Fabric, Party..."
+                    style={{ paddingLeft: '36px', width: '100%', height: '38px' }}
+                    value={undesignedSearch}
+                    onChange={(e) => setUndesignedSearch(e.target.value)}
+                  />
+                </div>
+                <select
+                  className="form-input"
+                  style={{ height: '38px', minWidth: '160px' }}
+                  value={undesignedFabricFilter}
+                  onChange={(e) => setUndesignedFabricFilter(e.target.value)}
+                >
+                  <option value="all">All Fabrics</option>
+                  {Array.from(new Set(undesignedLots.map(l => (l.Fabric || '').trim()).filter(Boolean))).slice(0, 30).map(f => (
+                    <option key={f} value={f}>{f}</option>
+                  ))}
+                </select>
+                <select
+                  className="form-input"
+                  style={{ height: '38px', minWidth: '140px' }}
+                  value={undesignedSort}
+                  onChange={(e) => setUndesignedSort(e.target.value)}
+                >
+                  <option value="latest">Latest First</option>
+                  <option value="oldest">Oldest First</option>
+                  <option value="qty_desc">Highest Qty</option>
+                  <option value="qty_asc">Lowest Qty</option>
+                </select>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '38px' }}
+                  onClick={() => {
+                    setLoadingUndesigned(true);
+                    fetch(`${getBackendUrl()}/api/reports/undesigned-cutting-lots`)
+                      .then(res => res.ok ? res.json() : [])
+                      .then(data => setUndesignedLots(data))
+                      .finally(() => setLoadingUndesigned(false));
+                  }}
+                >
+                  <RefreshCw size={14} />
+                  <span>Refresh</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '38px' }}
+                  onClick={() => {
+                    const csvContent = "data:text/csv;charset=utf-8," + 
+                      ["Lot Number,Fabric,Garment Type,Style,Shades,Sizes,Cutting Qty,Date,Supervisor"]
+                      .concat(undesignedLots.map(l => 
+                        `"${l.Lot_Number}","${l.Fabric || ''}","${l.Garment_Type || ''}","${l.Style || ''}","${(l.Shades || '').replace(/"/g, '""')}","${l.Sizes || ''}","${l.Cutting_Qty || 0}","${l.Date_of_Issue || ''}","${l.Supervisor || ''}"`
+                      )).join("\n");
+                    const encodedUri = encodeURI(csvContent);
+                    const link = document.createElement("a");
+                    link.setAttribute("href", encodedUri);
+                    link.setAttribute("download", `undesigned_cutting_lots_${new Date().toISOString().slice(0,10)}.csv`);
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                  }}
+                >
+                  <Download size={14} />
+                  <span>Export CSV</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Undesigned Lots Table */}
+          <div className="panel" style={{ overflowX: 'auto', padding: 0 }}>
+            {loadingUndesigned ? (
+              <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 12px auto' }} />
+                <p>Loading undesigned cutting lots...</p>
+              </div>
+            ) : (
+              (() => {
+                const filtered = undesignedLots.filter(l => {
+                  const q = undesignedSearch.toLowerCase().trim();
+                  const matchesSearch = !q || 
+                    String(l.Lot_Number || '').toLowerCase().includes(q) ||
+                    String(l.Fabric || '').toLowerCase().includes(q) ||
+                    String(l.Style || '').toLowerCase().includes(q) ||
+                    String(l.Party_Name || '').toLowerCase().includes(q) ||
+                    String(l.Garment_Type || '').toLowerCase().includes(q);
+
+                  const matchesFabric = undesignedFabricFilter === 'all' || 
+                    String(l.Fabric || '').toLowerCase().trim() === undesignedFabricFilter.toLowerCase().trim();
+
+                  return matchesSearch && matchesFabric;
+                }).sort((a, b) => {
+                  if (undesignedSort === 'latest') return Number(b.id) - Number(a.id);
+                  if (undesignedSort === 'oldest') return Number(a.id) - Number(b.id);
+                  if (undesignedSort === 'qty_desc') return (Number(b.Cutting_Qty) || 0) - (Number(a.Cutting_Qty) || 0);
+                  if (undesignedSort === 'qty_asc') return (Number(a.Cutting_Qty) || 0) - (Number(b.Cutting_Qty) || 0);
+                  return 0;
+                });
+
+                if (filtered.length === 0) {
+                  return (
+                    <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                      <AlertCircle size={28} style={{ margin: '0 auto 12px auto', opacity: 0.5 }} />
+                      <p>No undesigned cutting lots match your search or filter.</p>
+                    </div>
+                  );
+                }
+
+                return (
+                  <>
+                    <table className="table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid var(--border-color)', backgroundColor: 'var(--bg-primary)' }}>
+                          <th style={{ padding: '12px 16px', fontWeight: '700' }}>Lot Number</th>
+                          <th style={{ padding: '12px 16px', fontWeight: '700' }}>Fabric & Garment Type</th>
+                          <th style={{ padding: '12px 16px', fontWeight: '700' }}>Style</th>
+                          <th style={{ padding: '12px 16px', fontWeight: '700' }}>Colors / Shades</th>
+                          <th style={{ padding: '12px 16px', fontWeight: '700' }}>Sizes</th>
+                          <th style={{ padding: '12px 16px', fontWeight: '700', textAlign: 'right' }}>Cutting Qty</th>
+                          <th style={{ padding: '12px 16px', fontWeight: '700' }}>Issue Date</th>
+                          <th style={{ padding: '12px 16px', fontWeight: '700', textAlign: 'center' }}>Direct Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filtered
+                          .slice((udPage - 1) * udPageSize, udPage * udPageSize)
+                          .map((lot, idx) => (
+                          <tr 
+                            key={lot.id || idx} 
+                            style={{ 
+                              borderBottom: '1px solid var(--border-color)',
+                              transition: 'background-color 0.15s'
+                            }}
+                            className="table-row-hover"
+                          >
+                            <td style={{ padding: '12px 16px' }}>
+                              <span style={{ 
+                                display: 'inline-block',
+                                padding: '3px 8px', 
+                                backgroundColor: 'rgba(99, 102, 241, 0.12)', 
+                                color: 'var(--accent-color)', 
+                                borderRadius: '6px',
+                                fontWeight: '700',
+                                fontSize: '13px'
+                              }}>
+                                #{lot.Lot_Number}
+                              </span>
+                              {lot.Brand && (
+                                <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', marginTop: '3px' }}>
+                                  {lot.Brand}
+                                </span>
+                              )}
+                            </td>
+                            <td style={{ padding: '12px 16px' }}>
+                              <strong style={{ color: 'var(--text-main)' }}>{lot.Fabric || '—'}</strong>
+                              <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)' }}>
+                                {lot.Garment_Type || 'Garment'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '12px 16px', maxWidth: '200px' }}>
+                              <span style={{ color: 'var(--text-main)', fontWeight: '500' }}>{lot.Style || '—'}</span>
+                              {lot.Party_Name && (
+                                <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)' }}>
+                                  Party: {lot.Party_Name}
+                                </span>
+                              )}
+                            </td>
+                            <td style={{ padding: '12px 16px', maxWidth: '220px' }}>
+                              <span style={{ fontSize: '12px', color: 'var(--text-main)', wordBreak: 'break-word' }}>
+                                {lot.Shades || '—'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '12px 16px' }}>
+                              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                                {lot.Sizes || '—'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                              <span style={{ fontWeight: '700', color: 'var(--success)', fontSize: '14px' }}>
+                                {lot.Cutting_Qty ? Number(lot.Cutting_Qty).toLocaleString() : '0'}
+                              </span>
+                              <span style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)' }}>pcs</span>
+                            </td>
+                            <td style={{ padding: '12px 16px' }}>
+                              <span style={{ fontSize: '12px', color: 'var(--text-main)' }}>
+                                {lot.Date_of_Issue || '—'}
+                              </span>
+                              {lot.Supervisor && (
+                                <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)' }}>
+                                  By: {lot.Supervisor}
+                                </span>
+                              )}
+                            </td>
+                            <td style={{ padding: '12px 16px', textAlign: 'center' }}>
+                              <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                                <a
+                                  href={`/design?lot=${encodeURIComponent(lot.Lot_Number)}`}
+                                  className="btn btn-primary"
+                                  style={{
+                                    padding: '5px 10px',
+                                    fontSize: '11px',
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    borderRadius: '5px'
+                                  }}
+                                >
+                                  <ExternalLink size={11} />
+                                  <span>Create Design</span>
+                                </a>
+                                <a
+                                  href={`/zip-po?lot=${encodeURIComponent(lot.Lot_Number)}`}
+                                  className="btn btn-secondary"
+                                  style={{
+                                    padding: '5px 8px',
+                                    fontSize: '11px',
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    borderRadius: '5px'
+                                  }}
+                                >
+                                  Zip PO
+                                </a>
+                                <a
+                                  href={`/dori-po?lot=${encodeURIComponent(lot.Lot_Number)}`}
+                                  className="btn btn-secondary"
+                                  style={{
+                                    padding: '5px 8px',
+                                    fontSize: '11px',
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    borderRadius: '5px'
+                                  }}
+                                >
+                                  Dori PO
+                                </a>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <TablePagination
+                      totalItems={filtered.length}
+                      currentPage={udPage}
+                      pageSize={udPageSize}
+                      themeColor="#f59e0b"
+                      onPageChange={setUdPage}
+                      onPageSizeChange={setUdPageSize}
+                    />
+                  </>
+                );
+              })()
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
