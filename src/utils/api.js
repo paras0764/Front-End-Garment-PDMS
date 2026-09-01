@@ -1,7 +1,9 @@
 export const getBackendUrl = () => {
+  const configured = import.meta.env.VITE_BACKEND_URL?.replace(/\/+$/, '');
+
   // Production: Vercel sets this env var at build time → points to Railway backend
-  if (import.meta.env.VITE_BACKEND_URL) {
-    return import.meta.env.VITE_BACKEND_URL;
+  if (configured) {
+    return configured;
   }
 
   if (typeof window === 'undefined') return 'http://localhost:5000';
