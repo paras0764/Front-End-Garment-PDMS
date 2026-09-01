@@ -1,6 +1,7 @@
 // LotQuantity.jsx (Updated with Navy Theme & Back Button in Header)
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from 'react-router-dom';
+import { appConfig } from './config/env';
 import SplashScreen from "./SplashScreen";
 import html2pdf from 'html2pdf.js';
 
@@ -145,14 +146,14 @@ export default function LotQuantity({
   const [downloading, setDownloading] = useState(false);
   const resultsRef = useRef(null);
 
-  const API_KEY = propApiKey ?? "AIzaSyAomDFBkOySlIxKWSKGHe6ATv9gvaBr7uk";
-  const SHEET_ID = propSheetId ?? "18FzakygM7DVD29IRbpe68pDeCFQhFLj7t4C-XQ1MWWc";
-  const RANGE = propRange ?? import.meta.env.VITE_SHEET_RANGE ?? "Sheet1!A3:Z";
+  const API_KEY = propApiKey ?? appConfig.googleApiKey;
+  const SHEET_ID = propSheetId ?? appConfig.googleSheetId ?? "";
+  const RANGE = propRange ?? appConfig.lotImageRange ?? "Sheet1!A3:Z";
 
-  const INDEX_SHEET_ID = propIndexSheetId ?? import.meta.env.VITE_INDEX_SHEET_ID ?? "1Hj3JeJEKB43aYYWv8gk2UhdU6BWuEQfCg5pBlTdBMNA";
-  const INDEX_RANGE = propIndexRange ?? import.meta.env.VITE_INDEX_RANGE ?? "Index!A1:Z";
-  const CUTTING_SHEET_ID = propCuttingSheetId ?? "1Hj3JeJEKB43aYYWv8gk2UhdU6BWuEQfCg5pBlTdBMNA";
-  const CUTTING_TAB = propCuttingTab ?? import.meta.env.VITE_CUTTING_TAB ?? "Cutting";
+  const INDEX_SHEET_ID = propIndexSheetId ?? appConfig.indexSheetId ?? "";
+  const INDEX_RANGE = propIndexRange ?? appConfig.indexRange ?? "Index!A1:Z";
+  const CUTTING_SHEET_ID = propCuttingSheetId ?? appConfig.cuttingSheetId ?? "";
+  const CUTTING_TAB = propCuttingTab ?? appConfig.cuttingTab ?? "Cutting";
 
   // Handle back navigation
   const handleGoBack = () => {

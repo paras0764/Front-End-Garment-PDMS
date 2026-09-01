@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { appConfig } from './config/env';
 
 const LotImage = () => {
   const navigate = useNavigate();
@@ -11,10 +12,10 @@ const LotImage = () => {
   const [imageLoadError, setImageLoadError] = useState(false);
 
   // Google Sheets Configuration
-  const API_KEY = 'AIzaSyAomDFBkOySlIxKWSKGHe6ATv9gvaBr7uk';
-  const SHEET_ID = '1yHVieyNb7A5rds3oBEaUlfxxgG04QetLpb8T9g_xQPw';
-  const SHEET_NAME = 'Sheet34';
-  const RANGE = 'B:C'; // Column B = LOT NO, Column C = PICS
+  const API_KEY = appConfig.googleApiKey;
+  const SHEET_ID = appConfig.lotImageSheetId;
+  const SHEET_NAME = appConfig.lotImageSheetName;
+  const RANGE = appConfig.lotImageRange; // Column B = LOT NO, Column C = PICS
 
   // Function to extract file ID and generate working URL using proxy
   const getWorkingImageUrl = (driveUrl) => {

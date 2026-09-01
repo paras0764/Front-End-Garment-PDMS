@@ -1,4 +1,5 @@
 import { getBackendUrl } from '../utils/api';
+import { appConfig } from '../config/env';
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -50,10 +51,10 @@ function titleCase(str) {
 // ============================
 // Config
 // ============================
-const GOOGLE_API_KEY = "";
-const SHEET_ID = "";
-const SHEET_IDD = "";
-const SHEET_IDDD = "";
+const GOOGLE_API_KEY = appConfig.googleApiKey;
+const SHEET_ID = appConfig.googleSheetId || appConfig.poSheetId || "";
+const SHEET_IDD = appConfig.indexSheetId || "";
+const SHEET_IDDD = appConfig.cuttingSheetId || "";
 
 // Simple QR System URL - DYNAMICALLY SET TO FRONTEND URL
 const QR_SYSTEM_URL = window.location.origin + "/";

@@ -1,4 +1,5 @@
 import { getBackendUrl } from '../utils/api';
+import { appConfig } from '../config/env';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   FileText, PlusCircle, Trash2, Download, RefreshCw,
@@ -92,10 +93,10 @@ const PaginationBar = ({ page, setPage, rpp, setRpp, totalItems, rppOptions = [5
  * CONFIG
  * ========================= */
 const WEB_APP_BASE = "";
-const SHEET_ID = "1fKSwGBIpzWEFk566WRQ4bzQ0anJlmasoY8TwrTLQHXI";
-const RANGE_A1 = "Index!A:C";
-const API_KEY = "";
-const PO_DATA_RANGE = "PO_Items!A:I";
+const SHEET_ID = appConfig.poSheetId;
+const RANGE_A1 = appConfig.indexRange || "Index!A:C";
+const API_KEY = appConfig.googleApiKey;
+const PO_DATA_RANGE = appConfig.poDataRange || "PO_Items!A:I";
 
 /** =========================
  * Local Storage Keys
